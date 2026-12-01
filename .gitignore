@@ -150,3 +150,6 @@ uv.lock
 # secrets - Zenodo deposit token used by scripts/mirror_to_zenodo.py
 .zenodo_token
 *.token
+
+# local list of potential issues
+issues.md
