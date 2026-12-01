@@ -4,6 +4,7 @@ import ABCParse
 from ..core import utils
 from ._knn import kNN
 import adata_query
+import numpy as np
 
 NoneType = type(None)
 
@@ -40,9 +41,15 @@ class kNNSmoothing(ABCParse.ABCParse):
             )
         return self._X_use
 
+    @property
+    def X_nn(self) -> np.ndarray:
+        """Neighbor indices of each cell, queried once and reused every iteration."""
+        if not hasattr(self, "_X_nn"):
+            self._X_nn = self.kNN.query(X_query=self.X_use)
+        return self._X_nn
+
     def forward(self, SCORE):
-        X_nn = self.kNN.query(X_query=self.X_use)
-        _SCORE = SCORE[X_nn]
+        _SCORE = SCORE[self.X_nn]
         self._STDEV.append(_SCORE.std(1).mean())
         return _SCORE.mean(1)
     
