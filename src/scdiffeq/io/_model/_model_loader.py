@@ -1,27 +1,25 @@
 # -- import packages: ---------------------------------------------------------
+import logging
+import pathlib
+
+# -- set type hints: ----------------------------------------------------------
+from typing import Any
+
 import ABCParse
 import anndata
 import lightning
-import logging
-import pathlib
 import pandas as pd
-import torch
-import torch_nets
-import yaml
 
 # -- import local dependencies: -----------------------------------------------
-from ...core import lightning_models, utils, scDiffEq
-from ._hparams import HParams
-from ._project import Project
+from ...core import lightning_models, scDiffEq
 from ._checkpoint import Checkpoint
+from ._project import Project
 from ._version import Version
-
-# -- set type hints: ----------------------------------------------------------
-from typing import Any, Dict, Optional, Union
 
 # -- configure logger: --------------------------------------------------------
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
+
 
 # -- cls: ---------------------------------------------------------------------
 class ModelLoader(ABCParse.ABCParse):
@@ -67,7 +65,7 @@ class ModelLoader(ABCParse.ABCParse):
         return self._VERSION
 
     @property
-    def hparams(self) -> Dict[str, Any]:
+    def hparams(self) -> dict[str, Any]:
         return self.version.hparams()
 
     @property
@@ -112,8 +110,8 @@ class ModelLoader(ABCParse.ABCParse):
 
     def __call__(
         self,
-        epoch: Optional[Union[str, int]] = None,
-        plot_state_change: Optional[bool] = False,
+        epoch: str | int | None = None,
+        plot_state_change: bool | None = False,
         load_kwargs={"loading_existing": True},
         *args,
         **kwargs,
@@ -136,6 +134,7 @@ class ModelLoader(ABCParse.ABCParse):
         ckpt_path = self.ckpt.path
         return self.LightningModule.load_from_checkpoint(ckpt_path, **load_kwargs)
 
+
 def _inputs_from_ckpt_path(ckpt_path):
     """If you give the whole ckpt_path, you can derive the other inputs."""
 
@@ -150,10 +149,10 @@ def _inputs_from_ckpt_path(ckpt_path):
 
 
 def load_diffeq(
-    ckpt_path: Optional[Union[pathlib.Path, str]] = None,
-    project_path: Optional[Union[pathlib.Path, str]] = None,
-    version: Optional[int] = None,
-    epoch: Optional[Union[int, str]] = None,
+    ckpt_path: pathlib.Path | str | None = None,
+    project_path: pathlib.Path | str | None = None,
+    version: int | None = None,
+    epoch: int | str | None = None,
 ) -> lightning.LightningModule:
     """
     Load DiffEq from project_path, version [optional], and epoch [optional].
@@ -186,9 +185,7 @@ def load_diffeq(
     return model_loader(epoch=epoch)
 
 
-def _saved_time_key(
-    project_path: Union[pathlib.Path, str], version: int
-) -> Optional[str]:
+def _saved_time_key(project_path: pathlib.Path | str, version: int) -> str | None:
     """Recover the time key used in training.
 
     The checkpoint's hparams do not carry ``time_key``; the resolved value is
@@ -203,11 +200,11 @@ def _saved_time_key(
 
 def load_model(
     adata: anndata.AnnData,
-    ckpt_path: Optional[Union[pathlib.Path, str]] = None,
-    project_path: Optional[Union[pathlib.Path, str]] = None,
-    version: Optional[int] = None,
-    epoch: Optional[Union[int, str]] = None,
-    configure_trainer: Optional[bool] = False,
+    ckpt_path: pathlib.Path | str | None = None,
+    project_path: pathlib.Path | str | None = None,
+    version: int | None = None,
+    epoch: int | str | None = None,
+    configure_trainer: bool | None = False,
     #     silent: bool = False,
 ) -> scDiffEq:
     """
@@ -282,16 +279,14 @@ def load_model(
     model = scDiffEq(**hparams)
     model._load_version = version
     model.configure_data(adata)
-    model.configure_kNN()
+    # -- the kNN is built lazily on first access to model.kNN
     model.configure_model(
         diffeq,
         configure_trainer=configure_trainer,
         loading_existing=True,
     )
 
-    PREVIOUS_METRICS_PATH = project_path.joinpath(
-        f"version_{version}/metrics.csv"
-    )
+    PREVIOUS_METRICS_PATH = project_path.joinpath(f"version_{version}/metrics.csv")
     PREVIOUS_METRICS = pd.read_csv(PREVIOUS_METRICS_PATH)
 
     model.DiffEq.COMPLETED_EPOCHS = int(PREVIOUS_METRICS["total_epochs"].max())

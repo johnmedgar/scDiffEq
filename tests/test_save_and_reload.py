@@ -143,6 +143,21 @@ def test_load_model_ignores_saved_time_key_absent_from_adata(trained_project):
     assert "Time point" in model.adata.obs.columns
 
 
+@pytest.mark.usefixtures("allow_full_checkpoint_load")
+def test_load_model_builds_knn_lazily(trained_project):
+    """Reloading must not pay for a kNN build; it happens on first use instead."""
+    model = sdq.io.load_model(
+        adata=_time_course(), project_path=trained_project, version=0
+    )
+
+    assert not hasattr(model, "_kNN")
+
+    knn = model.kNN
+
+    assert knn.n_obs == model.adata.obs["train"].sum()
+    assert model.kNN is knn
+
+
 # -- simulate: ----------------------------------------------------------------
 @pytest.mark.parametrize("time_key", [TIME_KEY, None], ids=["passed", "inferred"])
 def test_simulate_names_time_column_after_time_key(time_key):
