@@ -153,3 +153,7 @@ uv.lock
 
 # local list of potential issues
 issues.md
+
+# misc
+.claude/
+.idea/
