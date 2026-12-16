@@ -1,12 +1,12 @@
 # -- import packages: ----------------------------------------------------------
 import ABCParse
-import cell_neighbors
 import logging
 import pandas as pd
 import torch
 
 # -- import local dependencies: -----------------------------------------------
 from ._anndata_inspector import AnnDataInspector
+from ...tools._knn import kNN
 from ._function_kwargs import extract_func_kwargs
 
 # -- configure logging: --------------------------------------------------------
@@ -29,13 +29,12 @@ class kNNGraphQuery(ABCParse.ABCParse):
 
     @property
     def _GRAPH_KWARGS(self):
-        return extract_func_kwargs(cell_neighbors.kNN, self._PARAMS)
+        return extract_func_kwargs(kNN, self._PARAMS)
 
     def _configure_graph(self):
 
         self.configure_used_layer()
-        # cell_neighbors.kNN builds automatically in __init__
-        self.Graph = cell_neighbors.kNN(**self._GRAPH_KWARGS)
+        self.Graph = kNN(**self._GRAPH_KWARGS)
 
     def _format_input_shape(self, X_hat, query_t):
         """"""

@@ -53,7 +53,7 @@ def test_smoothing_matches_repeated_neighbor_averaging(
     """Caching the neighbors does not change the smoothed values."""
     n_iters = 5
     graph = kNN(adata, use_key="X_pca", n_neighbors=10)
-    neighbors = graph.query(X_query=adata.obsm["X_pca"])
+    neighbors = graph.query(X_query=adata.obsm["X_pca"], exclude_self=True)
 
     expected = adata.obs["score"].to_numpy()
     for _ in range(n_iters):

@@ -1,6 +1,5 @@
 # -- import packages: ----------------------------------------------------------
 import anndata
-import cell_neighbors
 import logging
 import numpy as np
 import pandas as pd
@@ -9,6 +8,7 @@ import torch
 
 # -- import local dependencies: ------------------------------------------------
 from ._anndata_inspector import AnnDataInspector
+from ...tools._knn import kNN
 
 # -- set type hints: -----------------------------------------------------------
 from typing import Optional
@@ -36,8 +36,7 @@ class FastGraph:
         if use_key in self._inspector.layers:
             adata.obsm[use_key] = adata.layers[use_key]
 
-        # cell_neighbors.kNN builds automatically in __init__
-        self.Graph = cell_neighbors.kNN(adata, use_key=self.use_key)
+        self.Graph = kNN(adata, use_key=self.use_key)
 
     def _fast_count(self, X_nn):
         return (

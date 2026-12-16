@@ -1,10 +1,9 @@
-
-import tqdm
 import ABCParse
-from ..core import utils
-from ._knn import kNN
 import adata_query
 import numpy as np
+import tqdm
+
+from ._knn import kNN
 
 NoneType = type(None)
 
@@ -37,7 +36,9 @@ class kNNSmoothing(ABCParse.ABCParse):
     def X_use(self):
         if not hasattr(self, "_X_use"):
             self._X_use = adata_query.fetch(
-                self._adata, key=self._use_key, torch=False,
+                self._adata,
+                key=self._use_key,
+                torch=False,
             )
         return self._X_use
 
@@ -45,19 +46,19 @@ class kNNSmoothing(ABCParse.ABCParse):
     def X_nn(self) -> np.ndarray:
         """Neighbor indices of each cell, queried once and reused every iteration."""
         if not hasattr(self, "_X_nn"):
-            self._X_nn = self.kNN.query(X_query=self.X_use)
+            self._X_nn = self.kNN.query(X_query=self.X_use, exclude_self=True)
         return self._X_nn
 
     def forward(self, SCORE):
         _SCORE = SCORE[self.X_nn]
         self._STDEV.append(_SCORE.std(1).mean())
         return _SCORE.mean(1)
-    
+
     def _configure_progress_bar(self):
         if self._use_tqdm:
             return tqdm.notebook.tqdm(range(self._n_iters))
         return range(self._n_iters)
-    
+
     @property
     def _PROGRESS_BAR(self):
         if not hasattr(self, "_progress_bar"):

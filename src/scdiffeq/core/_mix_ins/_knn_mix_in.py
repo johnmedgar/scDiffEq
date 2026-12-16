@@ -25,7 +25,7 @@ class kNNMixIn(ABCParse.ABCParse, object):
 
     def _kNN_info_msg(self) -> None:
 
-        logger.info(f"Bulding Annoy kNN Graph on adata.obsm['{self._kNN_fit_subset}']")
+        logger.info(f"Building voyager kNN index on adata.obsm['{self._kNN_fit_subset}']")
 
     def configure_kNN(
         self,
@@ -38,7 +38,7 @@ class kNNMixIn(ABCParse.ABCParse, object):
         """
         self.__update__(locals())
 
-        logger.info(f"Bulding Annoy kNN Graph on adata.obsm['{self._kNN_fit_subset}']")
+        logger.info(f"Building voyager kNN index on adata.obsm['{self._kNN_fit_subset}']")
 
         self._kNN = tools.kNN(
             adata=self._adata_kNN_fit,
