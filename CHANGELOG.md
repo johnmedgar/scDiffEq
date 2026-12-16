@@ -1,6 +1,30 @@
 # Changelog
 
-## Unreleased
+## Unreleased 1.1.6-rc.2 (fork)
+
+### kNN index
+
+- `sdq.tl.kNN` is now implemented in scDiffEq on top of voyager, replacing the
+  `cell-neighbors` dependency. The interface is unchanged apart from the
+  additions below; `save`/`load` are no longer available.
+- **Behavior change:** `kNN.query` no longer drops the first neighbor of every
+  query. That neighbor was assumed to be the query cell itself, which is wrong for
+  simulated cells, so their true nearest neighbor was discarded. To query the
+  indexed cells themselves without returning each cell as its own neighbor, pass
+  `exclude_self=True`. As a result, `annotate_cell_state` (and fate perturbation)
+  can assign different labels, and `detect_manifold_outliers` reports smaller
+  distances for simulated cells and flags fewer outliers.
+- The index is built in one multithreaded batch instead of one cell at a time
+  (about 30x faster on 100k cells).
+- New `query_ef` parameter (default 100) sets the search depth. voyager's default
+  found about 90% of the true neighbors on the LARRY PCA embedding; 100 finds
+  about 99% at a negligible extra query cost.
+- `kNNSmoothing` queries the neighbors once instead of on every iteration.
+- `sdq.io.load_model` no longer builds the kNN index on load; it is built on first
+  access to `model.kNN`.
+- Removed a debug `print` of the velocity-ratio settings from model configuration.
+
+## Unreleased 1.1.6-rc.1 (fork)
 
 ### Model loading, simulation and path handling
 
