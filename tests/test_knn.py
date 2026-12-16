@@ -38,8 +38,10 @@ def _make_adata(n_cells: int, n_dim: int, seed: int = 0) -> anndata.AnnData:
 
 
 def _raw_query(graph: kNN, X_query: np.ndarray, k: int) -> np.ndarray:
-    """Neighbor ids straight from voyager, with nothing dropped."""
-    return graph.index.query(X_query.astype(np.float32), k)[0].astype(int)
+    """Neighbor ids straight from voyager at the same depth, nothing dropped."""
+    X_query = X_query.astype(np.float32)
+    query_ef = max(graph.query_ef, k)
+    return graph.index.query(X_query, k, query_ef=query_ef)[0].astype(int)
 
 
 # -- fixtures: ----------------------------------------------------------------
@@ -141,6 +143,39 @@ def test_query_exclude_self_with_duplicate_cells(adata: anndata.AnnData) -> None
     np.testing.assert_allclose(distances[:5, 0], 0, atol=1e-6)
 
 
+def test_query_passes_search_depth_to_voyager(graph: kNN) -> None:
+    """query_ef reaches voyager, raised to k when lower (voyager requires it)."""
+    seen = []
+    real_index = graph.index
+
+    class SpyIndex:
+        def query(self, *args, **kwargs) -> tuple:
+            seen.append(kwargs["query_ef"])
+            return real_index.query(*args, **kwargs)
+
+    graph._index = SpyIndex()
+    graph.query(graph.X[:5])
+    graph.query_ef = 3
+    graph.query(graph.X[:5], exclude_self=True)
+    assert seen == [100, N_NEIGHBORS + 1]
+
+
+def test_default_search_depth_gives_high_recall() -> None:
+    """The default depth finds most true neighbors where voyager's does not.
+
+    On 5,000 random 50-dim cells voyager's default depth finds ~60% of the
+    true 20 neighbors; depth 100 finds ~95%.
+    """
+    adata = _make_adata(5000, 50)
+    graph = kNN(adata, use_key="X_pca", n_neighbors=20)
+    X_query = np.random.default_rng(3).normal(size=(200, 50)).astype(np.float32)
+    dist = ((X_query[:, None, :] - graph.X[None, :, :]) ** 2).sum(-1)
+    exact = np.argsort(dist, axis=1)[:, :20]
+    neighbors = graph.query(X_query)
+    recall = np.mean([len(set(a) & set(b)) / 20 for a, b in zip(neighbors, exact)])
+    assert recall > 0.85
+
+
 # -- annotation: --------------------------------------------------------------
 def test_aggregate_labels_new_points_by_majority(graph: kNN) -> None:
     """Annotation of new points is the majority label of their k neighbors."""
@@ -162,7 +197,8 @@ def test_outlier_distances_include_nearest_for_simulated_cells(
     assert np.all(detection._ref_k_dist > 0)
 
     X_sim = adata.obsm["X_pca"][:10].copy()
-    _, raw_distances = detection.knn.index.query(X_sim, 5)
+    query_ef = detection.knn.query_ef
+    _, raw_distances = detection.knn.index.query(X_sim, 5, query_ef=query_ef)
     np.testing.assert_allclose(raw_distances[:, 0], 0, atol=1e-6)
     np.testing.assert_allclose(
         detection._compute_simulation_distances(anndata.AnnData(X=X_sim)),

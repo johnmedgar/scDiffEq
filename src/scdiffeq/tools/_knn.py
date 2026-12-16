@@ -18,6 +18,11 @@ METRIC_TO_SPACE = {
     "inner_product": voyager.Space.InnerProduct,
 }
 
+# -- query search depth: ------------------------------------------------------
+# voyager's default depth (~k) found ~90% of true neighbors on LARRY X_pca;
+# 100 finds ~99% at ~2-3x a still negligible query cost.
+QUERY_EF = 100
+
 
 # -- operational class: -------------------------------------------------------
 class kNN:
@@ -29,6 +34,8 @@ class kNN:
         n_neighbors: Number of neighbors to return in queries.
         metric: One of "euclidean", "cosine", "inner_product".
         space: voyager.Space to use directly; overrides ``metric``.
+        query_ef: Search depth for queries; higher is more accurate and
+            slower. Raised to the number of requested neighbors if lower.
 
     Note:
         For the euclidean metric voyager returns squared distances.
@@ -41,10 +48,12 @@ class kNN:
         n_neighbors: int = 20,
         metric: str = "euclidean",
         space: voyager.Space | None = None,
+        query_ef: int = QUERY_EF,
     ) -> None:
         self.adata = adata
         self.use_key = use_key
         self.n_neighbors = n_neighbors
+        self.query_ef = query_ef
         if space is None:
             space = METRIC_TO_SPACE.get(metric, voyager.Space.Euclidean)
         self.space = space
@@ -104,9 +113,12 @@ class kNN:
             Neighbor indices of shape (n_queries, n_neighbors), and the
             matching distances if ``include_distances`` is True.
         """
-        k = int(n_neighbors or self.n_neighbors)
-        X_query = np.asarray(X_query, dtype=np.float32)
-        neighbors, distances = self.index.query(X_query, k + int(exclude_self))
+        k = int(n_neighbors or self.n_neighbors) + int(exclude_self)
+        neighbors, distances = self.index.query(
+            np.asarray(X_query, dtype=np.float32),
+            k,
+            query_ef=max(self.query_ef, k),
+        )
         neighbors = neighbors.astype(int)
         if exclude_self:
             neighbors, distances = _drop_self(neighbors, distances)
